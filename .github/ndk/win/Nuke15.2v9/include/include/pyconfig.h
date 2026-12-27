@@ -56,17 +56,26 @@ WIN32 is still required for the locale module.
 #define HAVE_CLOCK
 #define HAVE_STRERROR
 
+#ifdef _WIN32
 #include <io.h>
+#else
+#include <unistd.h>
+#endif
 
 #define HAVE_HYPOT
 #define HAVE_STRFTIME
 #define DONT_HAVE_SIG_ALARM
 #define DONT_HAVE_SIG_PAUSE
+#ifdef _WIN32
 #define LONG_BIT        32
 #define WORD_BIT 32
 
 #define MS_WIN32 /* only support win32 and greater. */
 #define MS_WINDOWS
+#else
+#define LONG_BIT        64
+#define WORD_BIT 32
+#endif
 #ifndef PYTHONPATH
 #       define PYTHONPATH L".\\DLLs;.\\lib"
 #endif

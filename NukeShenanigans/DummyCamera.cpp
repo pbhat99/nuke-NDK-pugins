@@ -3,11 +3,7 @@
 //
 
 #include <DDImage/CameraOp.h>
-#if defined(__has_include)
-#if __has_include(<DDImage/CameraSceneOp.h>)
-#include <DDImage/CameraSceneOp.h>
-#endif
-#endif
+#include <DDImage/ddImageVersionNumbers.h>
 #include <DDImage/Knob.h>
 
 const char* CLASS = "DummyCamera";
@@ -42,7 +38,9 @@ void DummyCamera::_validate(bool for_real) {
     }
 
     if (const auto* camera_input = Op::input0()->cameraOp()) {
+#if kDDImageVersionMajorNum >= 16
         setProjectionFunc(camera_input->projectionFunc());
+#endif
         setFocalLength(camera_input->focalLength());
         setHorizontalAperture(camera_input->horizontalAperture());
         setVerticalAperture(camera_input->verticalAperture());
@@ -50,7 +48,9 @@ void DummyCamera::_validate(bool for_real) {
         setFarPlaneDistance(camera_input->farPlaneDistance());
     }
     else {
+#if kDDImageVersionMajorNum >= 16
         setProjectionFunc(default_camera()->projectionFunc());
+#endif
     }
 
     CameraOp::_validate(for_real);
