@@ -352,7 +352,25 @@ Py_NO_ENABLE_SHARED to find out.  Also support MS_NO_COREDLL for b/w compat */
 #endif  /* _MSC_VER > 1300  */
 #endif  /* _MSC_VER */
 
-#endif
+#else /* NOT MS_WIN32: Linux/macOS 64-bit */
+
+#define SIZEOF_VOID_P 8
+#define SIZEOF_TIME_T 8
+#define SIZEOF_OFF_T 8
+#define SIZEOF_FPOS_T 8
+#define SIZEOF_SIZE_T 8
+#define ALIGNOF_SIZE_T 8
+#define SIZEOF_SHORT 2
+#define SIZEOF_INT 4
+#define SIZEOF_LONG 8
+#define ALIGNOF_LONG 8
+#define SIZEOF_LONG_LONG 8
+#define SIZEOF_DOUBLE 8
+#define SIZEOF_FLOAT 4
+#define HAVE_UINTPTR_T 1
+#define HAVE_INTPTR_T 1
+
+#endif /* MS_WIN32 */
 
 /* define signed and unsigned exact-width 32-bit and 64-bit types, used in the
    implementation of Python integers. */
