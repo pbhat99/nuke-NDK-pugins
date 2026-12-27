@@ -11,6 +11,7 @@ on:
         options:
           - '17.1v2'
           - '16.0v9'
+          - '15.2v9'
           - 'ALL'
 
       plugin_target:
@@ -103,16 +104,16 @@ jobs:
           fi
 
   # --------------------------------------------------------------------------
-  # 2. Multi-Platform Build Job (Always builds Windows, Linux, and macOS)
+  # 2a. Windows & macOS Build Job
   # --------------------------------------------------------------------------
-  build:
+  build-win-mac:
     needs: prepare-matrix
     name: Build (${{ matrix.platform }} - Nuke ${{ matrix.nuke_version }})
-    runs-on: ${{ matrix.platform == 'Windows' && 'windows-2022' || (matrix.platform == 'macOS' && 'macos-latest' || 'ubuntu-latest') }}
+    runs-on: ${{ matrix.platform == 'Windows' && 'windows-2022' || 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        platform: [Windows, Linux, macOS]
+        platform: [Windows, macOS]
         nuke_version: ${{ fromJson(needs.prepare-matrix.outputs.versions) }}
 
     steps:
@@ -128,12 +129,6 @@ jobs:
 
       - name: Setup CMake & Ninja
         uses: lukka/get-cmake@latest
-
-      - name: Install Linux Build Dependencies
-        if: matrix.platform == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libglu1-mesa-dev libgl1-mesa-dev
 
       - name: Setup Nuke NDK
         run: |
@@ -151,10 +146,52 @@ jobs:
           retention-days: 7
 
   # --------------------------------------------------------------------------
+  # 2b. Rocky Linux 9 Build Job (VFX Reference Platform ABI)
+  # --------------------------------------------------------------------------
+  build-linux:
+    needs: prepare-matrix
+    name: Build (Rocky Linux 9 - Nuke ${{ matrix.nuke_version }})
+    runs-on: ubuntu-latest
+    container: rockylinux:9
+    strategy:
+      fail-fast: false
+      matrix:
+        nuke_version: ${{ fromJson(needs.prepare-matrix.outputs.versions) }}
+
+    steps:
+      - name: Install Rocky Linux Build Dependencies
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            gcc gcc-c++ make cmake python3 git \
+            mesa-libGL-devel mesa-libGLU-devel \
+            which findutils diffutils
+          dnf clean all
+
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Nuke NDK
+        run: |
+          python3 .github/scripts/setup_ndk.py --platform Linux --version ${{ matrix.nuke_version }}
+
+      - name: Compile Plugins (Rocky Linux 9)
+        run: |
+          python3 .github/scripts/build_plugins.py --platform Linux --version ${{ matrix.nuke_version }} --plugin "${{ github.event.inputs.plugin_target }}" --ndk "${{ env.NDKDIR }}"
+
+      - name: Upload Platform Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: COMPILED-Linux-Nuke${{ matrix.nuke_version }}
+          path: COMPILED/
+          retention-days: 7
+
+  # --------------------------------------------------------------------------
   # 3. Package 3 Platform ZIPs (pbhat99-build-<version>-<platform>.zip)
   # --------------------------------------------------------------------------
   package-and-release:
-    needs: [prepare-matrix, build]
+    needs: [prepare-matrix, build-win-mac, build-linux]
     name: Package 3 Platform ZIPs & Optional Release
     runs-on: ubuntu-latest
     steps:

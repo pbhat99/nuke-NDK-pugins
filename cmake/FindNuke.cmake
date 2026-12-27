@@ -84,6 +84,23 @@ if(NUKE_DDIMAGE_LIBRARY)
     endif()
 
     set(NUKE_LIBRARIES "${NUKE_DDIMAGE_LIBRARY}")
+
+    # Standard imported target for plugins referencing Nuke::NDK or Nuke::DDImage
+    if(NOT TARGET Nuke::NDK)
+        add_library(Nuke::NDK UNKNOWN IMPORTED)
+        set_target_properties(Nuke::NDK PROPERTIES
+            IMPORTED_LOCATION "${NUKE_DDIMAGE_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${NUKE_INCLUDE_DIRS}"
+        )
+        if(WIN32)
+            set_target_properties(Nuke::NDK PROPERTIES
+                IMPORTED_IMPLIB "${NUKE_DDIMAGE_LIBRARY}"
+            )
+        endif()
+    endif()
+    if(NOT TARGET Nuke::DDImage)
+        add_library(Nuke::DDImage ALIAS Nuke::NDK)
+    endif()
 endif()
 
 # 5. Helper function for creating Nuke plugins

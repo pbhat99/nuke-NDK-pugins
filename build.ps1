@@ -211,7 +211,7 @@ $PluginRegistry = @(
             param($bDir, $dDir, $sDir)
             $dll = Get-ChildItem $bDir -Recurse -Filter "oidnDenoise.dll" | Select-Object -First 1
             if ($dll) { Copy-Item $dll.FullName $dDir -Force }
-            $oidnBin = "$sDir/dependencies/oidn-2.2.2/bin"
+            $oidnBin = "$sDir/dependencies/oidn-2.5.1/bin"
             if (Test-Path $oidnBin) {
                 Get-ChildItem $oidnBin -Filter "*.dll" | ForEach-Object {
                     Copy-Item $_.FullName $dDir -Force
@@ -841,6 +841,153 @@ function Invoke-InstallRequirements {
 # MENU 1: Build Plugins (Dynamic Nuke & Plugin Submenus)
 # ==============================================================================
 
+function Ensure-VersionInit {
+    param(
+        [string]$VersionDir,
+        [string]$FolderTag,
+        [string]$PlatformTag = "WIN"
+    )
+    if (-not (Test-Path $VersionDir)) {
+        New-Item -ItemType Directory -Path $VersionDir -Force | Out-Null
+    }
+    $initPath = Join-Path $VersionDir "init.py"
+    $verClean = ($FolderTag -replace '\.', '_' -replace 'v', '_').ToUpper()
+    $content = @"
+"""
+Nuke $FolderTag ($PlatformTag) Plugin Initializer
+
+Automatically discovers each tool subfolder in this directory
+and registers it with Nuke's plugin path and Windows DLL search directory.
+"""
+import os
+import sys
+import ctypes
+import nuke
+
+def _init_$($verClean.ToLower())_plugins():
+    guard_flag = "_COMPILED_${verClean}_LOADED"
+    if getattr(nuke, guard_flag, False):
+        return
+    setattr(nuke, guard_flag, True)
+
+    this_dir = os.path.dirname(os.path.abspath(__file__))
+    aux_subdirs = ("icons", "plugins", "lib")
+    dll_paths = []
+
+    for entry in sorted(os.listdir(this_dir)):
+        tool_dir = os.path.join(this_dir, entry)
+        if not os.path.isdir(tool_dir):
+            continue
+        if entry.startswith(('.', '_')):
+            continue
+
+        nuke.pluginAddPath(tool_dir)
+        if tool_dir not in sys.path:
+            sys.path.append(tool_dir)
+        dll_paths.append(tool_dir)
+
+        for sub in aux_subdirs:
+            sub_path = os.path.join(tool_dir, sub)
+            if os.path.isdir(sub_path):
+                nuke.pluginAddPath(sub_path)
+                dll_paths.append(sub_path)
+
+        tool_init = os.path.join(tool_dir, "init.py")
+        if os.path.isfile(tool_init):
+            try:
+                with open(tool_init, "r", encoding="utf-8") as f:
+                    code = compile(f.read(), tool_init, "exec")
+                    exec(code, {"__file__": tool_init, "__name__": "__main__"})
+            except Exception as e:
+                print(f"[COMPILED] Error executing {tool_init}: {e}")
+
+    if sys.platform == "win32":
+        current_path = os.environ.get("PATH", "")
+        prepend_entries = [p for p in dll_paths if p not in current_path]
+        if prepend_entries:
+            new_path = os.pathsep.join(prepend_entries) + os.pathsep + current_path
+            os.environ["PATH"] = new_path
+            try:
+                ctypes.windll.kernel32.SetEnvironmentVariableW("PATH", new_path)
+            except Exception:
+                pass
+
+        if hasattr(os, "add_dll_directory"):
+            for p in dll_paths:
+                try:
+                    os.add_dll_directory(p)
+                except Exception:
+                    pass
+
+_init_$($verClean.ToLower())_plugins()
+"@
+    Set-Content -Path $initPath -Value $content -Encoding UTF8
+}
+
+function Ensure-PluginDependencies {
+    param(
+        [string]$PluginId
+    )
+
+    if ($PluginId -eq "oidnDenoise" -or $PluginId -eq "ALL") {
+        $oidnDir = Join-Path $WorkspaceRoot "ODIN Denoiser\dependencies\oidn-2.5.1"
+        $oidnLib = Join-Path $oidnDir "lib\OpenImageDenoise.lib"
+        if (-not (Test-Path $oidnLib)) {
+            Write-Host "    [DEPENDENCY] Downloading Intel OpenImageDenoise 2.5.1 Windows x64..." -ForegroundColor Yellow
+            $zipFile = Join-Path $env:TEMP "oidn-2.5.1.x64.windows.zip"
+            & curl.exe -L -s -f -o $zipFile "https://github.com/RenderKit/oidn/releases/download/v2.5.1/oidn-2.5.1.x64.windows.zip"
+            if (Test-Path $zipFile) {
+                $tmpExtract = Join-Path $env:TEMP "oidn_extract_tmp"
+                if (Test-Path $tmpExtract) { Remove-Item -Recurse -Force $tmpExtract -ErrorAction SilentlyContinue }
+                New-Item -ItemType Directory -Path $tmpExtract -Force | Out-Null
+                & tar.exe -xf $zipFile -C $tmpExtract
+                Remove-Item $zipFile -Force -ErrorAction SilentlyContinue
+
+                $extractedRoot = Get-ChildItem -Directory $tmpExtract | Select-Object -First 1
+                if ($extractedRoot) {
+                    New-Item -ItemType Directory -Path $oidnDir -Force | Out-Null
+                    Copy-Item -Path "$($extractedRoot.FullName)\*" -Destination $oidnDir -Recurse -Force
+                }
+                Remove-Item -Recurse -Force $tmpExtract -ErrorAction SilentlyContinue
+                Write-Host "    [OK] Intel OpenImageDenoise libraries ready." -ForegroundColor Green
+            }
+        }
+    }
+
+    if ($PluginId -eq "OptixDenoiser" -or $PluginId -eq "ALL") {
+        $optixDir = Join-Path $WorkspaceRoot "OptixDenoiser\deps\optix-dev"
+        $optixHeader = Join-Path $optixDir "include\optix.h"
+        if (-not (Test-Path $optixHeader)) {
+            Write-Host "    [DEPENDENCY] Downloading NVIDIA OptiX SDK headers..." -ForegroundColor Yellow
+            $tarFile = Join-Path $env:TEMP "optix_dev.tar.gz"
+            & curl.exe -L -s -f -o $tarFile "https://github.com/NVIDIA/optix-dev/archive/f1f6dd803f3159992d248178f6e09421c6eb8b6d.tar.gz"
+            if (Test-Path $tarFile) {
+                New-Item -ItemType Directory -Path $optixDir -Force | Out-Null
+                & tar.exe -xzf $tarFile --strip-components=1 -C $optixDir
+                Remove-Item $tarFile -Force -ErrorAction SilentlyContinue
+                Write-Host "    [OK] NVIDIA OptiX headers ready." -ForegroundColor Green
+            }
+        }
+
+        $cudaLibDir = Join-Path $WorkspaceRoot "OptixDenoiser\deps\cuda\nvidia\cuda_runtime\lib\x64"
+        $cudaLib = Join-Path $cudaLibDir "cudart_static.lib"
+        if (-not (Test-Path $cudaLib)) {
+            Write-Host "    [DEPENDENCY] Downloading CUDA Runtime libraries..." -ForegroundColor Yellow
+            $whlFile = Join-Path $env:TEMP "nvidia_cuda_runtime.whl"
+            $venvPy = Join-Path $VenvDir "Scripts\python.exe"
+            $pyCmd = if (Test-Path $venvPy) { $venvPy } else { "python.exe" }
+            & $pyCmd -m pip download nvidia-cuda-runtime-cu12 --no-deps -d $env:TEMP 2>$null
+            $downloadedWhl = Get-ChildItem -Path $env:TEMP -Filter "nvidia_cuda_runtime_cu12*.whl" | Select-Object -First 1
+            if ($downloadedWhl) {
+                $cudaDest = Join-Path $WorkspaceRoot "OptixDenoiser\deps\cuda"
+                & tar.exe -xf $downloadedWhl.FullName -C $cudaDest
+                Remove-Item $downloadedWhl.FullName -Force -ErrorAction SilentlyContinue
+                Write-Host "    [OK] CUDA Runtime libraries ready." -ForegroundColor Green
+            }
+        }
+    }
+}
+
 function Build-SinglePlugin {
     param(
         [Parameter(Mandatory = $true)]
@@ -865,6 +1012,14 @@ function Build-SinglePlugin {
     Write-Host "    Source : $srcDir" -ForegroundColor Gray
     Write-Host "    Deploy : $deployDir" -ForegroundColor Gray
 
+    if (-not (Test-Path $srcDir)) {
+        Write-Host "    [ERROR] Source directory does not exist: $srcDir" -ForegroundColor Red
+        return $false
+    }
+
+    # Ensure third-party dependencies (OIDN, OptiX, CUDA) are ready
+    Ensure-PluginDependencies -PluginId $pluginId
+
     if (-not (Test-Path $deployDir)) {
         New-Item -ItemType Directory -Path $deployDir -Force | Out-Null
     }
@@ -884,7 +1039,7 @@ function Build-SinglePlugin {
     $env:NUKE_INSTALL_DIR  = $nukePathNorm
 
     $cmakeConfigureArgs = @(
-        "--no-warn-unused-cli",
+        "-Wno-unused-cli",
         "-B", $tmpBuildDir,
         "-S", $srcDir,
         "-G", "Visual Studio 17 2022",
@@ -900,7 +1055,7 @@ function Build-SinglePlugin {
 
     # Dynamic plugin-specific arguments relative to workspace
     if ($pluginId -eq "oidnDenoise") {
-        $oidnPath = (Join-Path $srcDir "dependencies/oidn-2.2.2") -replace '\\', '/'
+        $oidnPath = (Join-Path $srcDir "dependencies/oidn-2.5.1") -replace '\\', '/'
         $cmakeConfigureArgs += "-DOIDN_ROOT=$oidnPath"
     } elseif ($pluginId -eq "DeepC") {
         $cmakeConfigureArgs += "-DDEEPC_BUILD_TESTS=OFF"
@@ -1116,6 +1271,10 @@ function Invoke-BuildPlugins {
             $ok = Build-SinglePlugin -Plugin $plugin -NukeTarget $nukeTarget -CMakeExe $cmakeExe
             if ($ok) { $totalSuccess++ } else { $totalFailed++ }
         }
+
+        # Ensure version-level init.py exists for this target folder
+        $targetVersionDir = Join-Path $CompiledRoot "WIN\$($nukeTarget.FolderTag)"
+        Ensure-VersionInit -VersionDir $targetVersionDir -FolderTag $nukeTarget.FolderTag -PlatformTag "WIN"
     }
 
     # Ensure root COMPILED/init.py exists

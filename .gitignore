@@ -117,6 +117,9 @@ Thumbs.db
 # ==============================================================================
 !.github/ndk/**
 !rotoReducer/cpp/*.lib
+!ODIN Denoiser/dependencies/oidn-2.5.1/lib/*.lib
+!OptixDenoiser/deps/cuda/nvidia/cuda_runtime/lib/x64/
+!OptixDenoiser/deps/cuda/nvidia/cuda_runtime/lib/x64/*.lib
 
 
 
