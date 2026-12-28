@@ -1,9 +1,20 @@
-"""Nuke menu: adds bam > bamDeVe to the Nodes toolbar and main menu bar."""
-
+"""
+bamDeVe menu.py
+Registers bamDeVe under Nodes/Compiled/bamDeVe.
+"""
+import os
 import nuke
 
-for _bar in ("Nodes", "Nuke"):
-    m = nuke.menu(_bar).findItem("bam")
-    if not m:
-        m = nuke.menu(_bar).addMenu("bam")
-    m.addCommand("bamDeVe", "nuke.createNode('bamDeVe')")
+_here = os.path.dirname(os.path.abspath(__file__))
+_bins = [
+    f for f in os.listdir(_here)
+    if os.path.splitext(f)[0].lower() == 'bamdeve'
+    and os.path.splitext(f)[1].lower() in (".dll", ".so", ".dylib")
+]
+if _bins:
+    _compiled = nuke.menu("Nodes").addMenu("Compiled")
+    _icon = os.path.join(_here, None) if None else None
+    if _icon and os.path.isfile(_icon):
+        _compiled.addCommand('bamDeVe', "nuke.createNode('bamDeVe')", icon=_icon)
+    else:
+        _compiled.addCommand('bamDeVe', "nuke.createNode('bamDeVe')")

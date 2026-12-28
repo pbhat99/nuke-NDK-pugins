@@ -1,19 +1,20 @@
 """
 CropMore menu.py
-Registers CropMore and GetBounds in Nuke's node toolbar.
+Registers CropMore under Nodes/Compiled/CropMore.
 """
+import os
 import nuke
 
-toolbar = nuke.menu("Nodes")
-
-# Add to Transform menu
-transform_menu = toolbar.findItem("Transform")
-if transform_menu:
-    transform_menu.addCommand("CropMore", "nuke.createNode('CropMore')")
-else:
-    toolbar.addCommand("CropMore", "nuke.createNode('CropMore')")
-
-# Also register GetBounds in Utility / Transform
-if transform_menu:
-    transform_menu.addCommand("GetBounds", "nuke.createNode('GetBounds')")
-
+_here = os.path.dirname(os.path.abspath(__file__))
+_bins = [
+    f for f in os.listdir(_here)
+    if os.path.splitext(f)[0].lower() == 'cropmore'
+    and os.path.splitext(f)[1].lower() in (".dll", ".so", ".dylib")
+]
+if _bins:
+    _compiled = nuke.menu("Nodes").addMenu("Compiled")
+    _icon = os.path.join(_here, None) if None else None
+    if _icon and os.path.isfile(_icon):
+        _compiled.addCommand('CropMore', "nuke.createNode('CropMore')", icon=_icon)
+    else:
+        _compiled.addCommand('CropMore', "nuke.createNode('CropMore')")

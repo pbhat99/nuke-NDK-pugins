@@ -1,12 +1,20 @@
 """
 ImageTool menu.py
-Registers ImageTool in Nuke's node toolbar under Color.
+Registers ImageTool under Nodes/Compiled/ImageTool.
 """
+import os
 import nuke
 
-toolbar = nuke.menu("Nodes")
-color_menu = toolbar.findItem("Color")
-if color_menu:
-    color_menu.addCommand("ImageTool", "nuke.createNode('ImageTool')")
-else:
-    toolbar.addCommand("ImageTool", "nuke.createNode('ImageTool')")
+_here = os.path.dirname(os.path.abspath(__file__))
+_bins = [
+    f for f in os.listdir(_here)
+    if os.path.splitext(f)[0].lower() == 'imagetool'
+    and os.path.splitext(f)[1].lower() in (".dll", ".so", ".dylib")
+]
+if _bins:
+    _compiled = nuke.menu("Nodes").addMenu("Compiled")
+    _icon = os.path.join(_here, None) if None else None
+    if _icon and os.path.isfile(_icon):
+        _compiled.addCommand('ImageTool', "nuke.createNode('ImageTool')", icon=_icon)
+    else:
+        _compiled.addCommand('ImageTool', "nuke.createNode('ImageTool')")

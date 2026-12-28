@@ -245,19 +245,19 @@ jobs:
           VERSION="${{ env.FINAL_VERSION }}"
           echo "Packaging separate per-platform ZIP archives for $VERSION ..."
 
-          # 1. Windows: pbhat99-build-<version>-windows.zip (all compiled Nuke versions inside WIN/)
+          # 1. Windows: pbhat99-build-<version>-windows.zip (root folder: WIN/)
           if [ -d "COMPILED/WIN" ]; then
-            zip -r "pbhat99-build-${VERSION}-windows.zip" COMPILED/WIN/ COMPILED/init.py README.md
+            (cd COMPILED && zip -r "../pbhat99-build-${VERSION}-windows.zip" WIN/)
           fi
 
-          # 2. Linux: pbhat99-build-<version>-linux.zip (all compiled Nuke versions inside LINUX/)
+          # 2. Linux: pbhat99-build-<version>-linux.zip (root folder: LINUX/)
           if [ -d "COMPILED/LINUX" ]; then
-            zip -r "pbhat99-build-${VERSION}-linux.zip" COMPILED/LINUX/ COMPILED/init.py README.md
+            (cd COMPILED && zip -r "../pbhat99-build-${VERSION}-linux.zip" LINUX/)
           fi
 
-          # 3. macOS: pbhat99-build-<version>-macos.zip (all compiled Nuke versions inside MAC/)
+          # 3. macOS: pbhat99-build-<version>-macos.zip (root folder: MAC/)
           if [ -d "COMPILED/MAC" ]; then
-            zip -r "pbhat99-build-${VERSION}-macos.zip" COMPILED/MAC/ COMPILED/init.py README.md
+            (cd COMPILED && zip -r "../pbhat99-build-${VERSION}-macos.zip" MAC/)
           fi
 
       - name: Upload Testable ZIP Artifacts (Download to test before releasing)

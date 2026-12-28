@@ -1,12 +1,20 @@
+"""
+USDSubD menu.py
+Registers USDSubD under Nodes/Compiled/USDSubD.
+"""
+import os
 import nuke
 
-toolbar = nuke.menu("Nodes")
-m3d = toolbar.findItem("3D")
-if m3d:
-    modify = m3d.findItem("Modify")
-    if modify:
-        modify.addCommand("USDSubD", "nuke.createNode('USDSubD')")
+_here = os.path.dirname(os.path.abspath(__file__))
+_bins = [
+    f for f in os.listdir(_here)
+    if os.path.splitext(f)[0].lower() == 'usdsubd'
+    and os.path.splitext(f)[1].lower() in (".dll", ".so", ".dylib")
+]
+if _bins:
+    _compiled = nuke.menu("Nodes").addMenu("Compiled")
+    _icon = os.path.join(_here, None) if None else None
+    if _icon and os.path.isfile(_icon):
+        _compiled.addCommand('USDSubD', "nuke.createNode('USDSubD')", icon=_icon)
     else:
-        m3d.addCommand("USDSubD", "nuke.createNode('USDSubD')")
-else:
-    toolbar.addCommand("USDSubD", "nuke.createNode('USDSubD')")
+        _compiled.addCommand('USDSubD', "nuke.createNode('USDSubD')")

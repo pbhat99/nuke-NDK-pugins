@@ -1,27 +1,24 @@
-# LDPK (Lens Distortion Plugin Kit - 3DEqualizer) menu script for Foundry Nuke
+"""
+ldpk menu.py
+Registers compiled ldpk nodes under Nodes/Compiled/ldpk/<NodeName>.
+"""
+import os
 import nuke
 
-toolbar = nuke.menu("Nodes")
-m = toolbar.addMenu("3DE4")
-
-# Standard models
-m.addCommand("LD_3DE4_Anamorphic_Standard_Degree_4", "nuke.createNode('LD_3DE4_Anamorphic_Standard_Degree_4')")
-m.addCommand("LD_3DE4_Anamorphic_Rescaled_Degree_4", "nuke.createNode('LD_3DE4_Anamorphic_Rescaled_Degree_4')")
-m.addCommand("LD_3DE4_Anamorphic_Standard_Degree_6", "nuke.createNode('LD_3DE4_Anamorphic_Standard_Degree_6')")
-m.addCommand("LD_3DE4_Anamorphic_Rescaled_Degree_6", "nuke.createNode('LD_3DE4_Anamorphic_Rescaled_Degree_6')")
-m.addCommand("LD_3DE4_Anamorphic_Stabilizer_Degree_6", "nuke.createNode('LD_3DE4_Anamorphic_Stabilizer_Degree_6')")
-m.addCommand("LD_3DE4_Anamorphic_Degree_6", "nuke.createNode('LD_3DE4_Anamorphic_Degree_6')")
-m.addCommand("LD_3DE4_Radial_Standard_Degree_4", "nuke.createNode('LD_3DE4_Radial_Standard_Degree_4')")
-m.addCommand("LD_3DE4_Radial_Stabilizer_Degree_6", "nuke.createNode('LD_3DE4_Radial_Stabilizer_Degree_6')")
-m.addCommand("LD_3DE4_Radial_Fisheye_Degree_8", "nuke.createNode('LD_3DE4_Radial_Fisheye_Degree_8')")
-m.addCommand("LD_3DE_Classic_LD_Model", "nuke.createNode('LD_3DE_Classic_LD_Model')")
-
-# Experimental & Fisheye models
-m.addCommand("LD_3DE4_Radial_Fisheye_Equidistant_Degree_8", "nuke.createNode('LD_3DE4_Radial_Fisheye_Equidistant_Degree_8')")
-m.addCommand("LD_3DE4_Radial_Fisheye_Equisolid_Degree_8", "nuke.createNode('LD_3DE4_Radial_Fisheye_Equisolid_Degree_8')")
-m.addCommand("LD_3DE4_Radial_Fisheye_Orthographic_Degree_8", "nuke.createNode('LD_3DE4_Radial_Fisheye_Orthographic_Degree_8')")
-m.addCommand("LD_3DE4_Radial_Fisheye_Stereographic_Degree_8", "nuke.createNode('LD_3DE4_Radial_Fisheye_Stereographic_Degree_8')")
-m.addCommand("LD_3DE4_Anamorphic_Homomorphic_Degree_2", "nuke.createNode('LD_3DE4_Anamorphic_Homomorphic_Degree_2')")
-m.addCommand("LD_3DE4_Radial_Homomorphic_Degree_2", "nuke.createNode('LD_3DE4_Radial_Homomorphic_Degree_2')")
-m.addCommand("LD_3DE4_Brown_Conrady_Degree_6_2", "nuke.createNode('LD_3DE4_Brown_Conrady_Degree_6_2')")
-m.addCommand("LD_OpenCV_Radial_Degree_6_Decentered_Degree_2", "nuke.createNode('LD_OpenCV_Radial_Degree_6_Decentered_Degree_2')")
+_here = os.path.dirname(os.path.abspath(__file__))
+_valid_exts = (".dll", ".so", ".dylib")
+_skip_prefixes = ('OpenImageDenoise', 'tbb', 'sycl', 'ur_', 'pi_', 'roto_native')
+_nodes = sorted(set(
+    os.path.splitext(f)[0]
+    for f in os.listdir(_here)
+    if os.path.splitext(f)[1].lower() in _valid_exts
+    and not os.path.splitext(f)[0].startswith(_skip_prefixes)
+))
+if _nodes:
+    _menu = nuke.menu("Nodes").addMenu("Compiled").addMenu('ldpk')
+    for _node in _nodes:
+        _icon = os.path.join(_here, "icons", f"{_node}.png")
+        if os.path.isfile(_icon):
+            _menu.addCommand(_node, f"nuke.createNode('{_node}')", icon=_icon)
+        else:
+            _menu.addCommand(_node, f"nuke.createNode('{_node}')")
